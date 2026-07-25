@@ -56,16 +56,25 @@ fn level_radius(level: u8) -> i8 {
 
 fn level_key_count(level: u8) -> u8 {
     match level {
-        1..=6 => 4 + ((level - 1) / 3),
-        7..=14 => 6 + ((level - 7) / 3),
-        _ => 9 + ((level - 15) / 3),
+        1..=3 => 4,
+        4 => 5,
+        5..=6 => 6,
+        7..=9 => 7,
+        10..=12 => 8,
+        13..=14 => 9,
+        15..=17 => 11,
+        _ => 12,
     }
 }
 
 fn minimum_tile_count(cell_count: usize) -> u8 {
-    ((cell_count * 7) / 10 + 1)
+    ((cell_count * 4) / 5 + 1)
         .try_into()
         .expect("board should fit within the tile id range")
+}
+
+fn has_too_many_empty_cells(cell_count: usize, tile_count: usize) -> bool {
+    (cell_count - tile_count) * 5 >= cell_count
 }
 
 fn level_bluff_count(level: u8, cell_count: usize) -> u8 {
@@ -174,7 +183,7 @@ impl Generator {
     }
 
     fn trim_empty_cells(&mut self, tiles: &[Tile]) {
-        while (self.cells.len() - tiles.len()) * 10 >= self.cells.len() * 3 {
+        while has_too_many_empty_cells(self.cells.len(), tiles.len()) {
             let Some(index) = self
                 .cells
                 .iter()
@@ -244,15 +253,15 @@ impl Generator {
             .collect();
 
         let fewest_blocked = routes.iter().map(|route| route.blocked_routes).min()?;
-        let shortest_route = routes
+        let longest_route = routes
             .iter()
             .filter(|route| route.blocked_routes == fewest_blocked)
             .map(|route| route.cells.len())
-            .min()?;
+            .max()?;
         let mut best_routes: Vec<(Tile, Vec<(i8, i8)>)> = routes
             .into_iter()
             .filter_map(|route| {
-                (route.blocked_routes == fewest_blocked && route.cells.len() == shortest_route)
+                (route.blocked_routes == fewest_blocked && route.cells.len() == longest_route)
                     .then_some((route.tile, route.cells))
             })
             .collect();
@@ -459,31 +468,54 @@ mod tests {
     fn board_and_tile_count_grow_with_difficulty() {
         assert_eq!(
             (generate_puzzle(1).radius, generate_puzzle(1).tiles.len()),
-            (2, 12)
+            (2, 14)
         );
         assert_eq!(
             (generate_puzzle(7).radius, generate_puzzle(7).tiles.len()),
-            (3, 32)
+            (3, 37)
         );
         assert_eq!(
             (generate_puzzle(15).radius, generate_puzzle(15).tiles.len()),
-            (4, 43)
+            (4, 61)
         );
         assert_eq!(
             (generate_puzzle(20).radius, generate_puzzle(20).tiles.len()),
-            (4, 42)
+            (4, 61)
         );
     }
 
     #[test]
-    fn generated_levels_leave_less_than_thirty_percent_of_cells_empty() {
+    fn generated_levels_leave_less_than_twenty_percent_of_cells_empty() {
         for level in 1..=20 {
             let puzzle = generate_puzzle(level);
-            let empty_count = puzzle.cells.len() - puzzle.tiles.len();
 
             assert!(
-                empty_count * 10 < puzzle.cells.len() * 3,
+                !has_too_many_empty_cells(puzzle.cells.len(), puzzle.tiles.len()),
                 "level {level} leaves too many cells empty"
+            );
+        }
+    }
+
+    #[test]
+    fn dependency_count_increases_from_stage_five() {
+        for level in 5..=20 {
+            let puzzle = generate_puzzle(level);
+            let key_count = level_key_count(level);
+            let blocked_keys = puzzle
+                .tiles
+                .iter()
+                .filter(|tile| tile.id < key_count)
+                .filter(|tile| route_steps(&puzzle.tiles, tile, &puzzle.cells).is_none())
+                .count();
+            let minimum = match level {
+                5..=9 => 2,
+                10..=14 => 3,
+                _ => 4,
+            };
+
+            assert!(
+                blocked_keys >= minimum,
+                "level {level} should begin with at least {minimum} dependent tiles"
             );
         }
     }

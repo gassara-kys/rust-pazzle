@@ -677,12 +677,12 @@ button:focus-visible {
 .tile-hitbox::before {
   content: "";
   position: absolute;
-  inset: 4%;
+  inset: 7%;
   clip-path: inherit;
-  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.1);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 120ms ease;
+  transition: opacity 180ms ease;
 }
 
 .tile:disabled .tile-hitbox,
@@ -753,9 +753,9 @@ button:focus-visible {
   opacity: 1;
 }
 
-.tile:not(:disabled):hover .tile-arrow,
-.tile:focus-visible .tile-arrow {
-  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.95));
+.tile:not(:disabled):hover .tile-roller,
+.tile:focus-visible .tile-roller {
+  transform: translate3d(0, -2px, 20px) rotateX(var(--roll, 0deg)) scale(1.015);
 }
 
 .tile-arrow {
@@ -764,6 +764,12 @@ button:focus-visible {
   width: var(--arrow-size);
   height: var(--arrow-size);
   transform: rotate(var(--arrow, 0deg));
+  transition: transform 180ms ease;
+}
+
+.tile:not(:disabled):hover .tile-arrow,
+.tile:focus-visible .tile-arrow {
+  transform: rotate(var(--arrow, 0deg)) scale(1.04);
 }
 
 .tile-arrow::before {

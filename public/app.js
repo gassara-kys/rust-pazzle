@@ -34,7 +34,7 @@ const soundButton = document.querySelector("#sound-toggle");
 const STEP_MS = matchMedia("(prefers-reduced-motion: reduce)").matches ? 10 : 285;
 const TOTAL_LEVELS = 20;
 const sound = createSoundPlayer();
-const puzzleCatalog = fetch("/puzzles.json?v=2").then((response) => {
+const puzzleCatalog = fetch("/puzzles.json?v=4").then((response) => {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 });

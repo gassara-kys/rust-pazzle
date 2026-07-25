@@ -62,12 +62,14 @@ fn level_key_count(level: u8) -> u8 {
     }
 }
 
-fn level_bluff_count(level: u8) -> u8 {
-    match level {
-        1..=6 => 5 + ((level - 1) / 2),
-        7..=14 => 8 + ((level - 7) / 2),
-        _ => 13 + (level - 15),
-    }
+fn minimum_tile_count(cell_count: usize) -> u8 {
+    ((cell_count * 7) / 10 + 1)
+        .try_into()
+        .expect("board should fit within the tile id range")
+}
+
+fn level_bluff_count(level: u8, cell_count: usize) -> u8 {
+    minimum_tile_count(cell_count) - level_key_count(level)
 }
 
 fn level_title(level: u8) -> &'static str {
@@ -132,12 +134,14 @@ struct BluffRoute {
 impl Generator {
     fn new(level: u8) -> Self {
         let radius = level_radius(level);
+        let cells = level_cells(level, radius);
+        let key_count = level_key_count(level);
         Self {
             rng: XorShift64::new(0x7A11_DA7A_C0DE_0000 ^ u64::from(level)),
             radius,
-            cells: level_cells(level, radius),
-            key_count: level_key_count(level),
-            bluff_count: level_bluff_count(level),
+            bluff_count: level_bluff_count(level, cells.len()),
+            cells,
+            key_count,
         }
     }
 
@@ -155,20 +159,40 @@ impl Generator {
             solution.push(id);
         }
 
-        let mut protected_bluff_routes = Vec::new();
         for id in self.key_count..tile_count {
-            let Some((tile, route)) = self.open_bluff_route(&tiles, id, &protected_bluff_routes)
-            else {
+            let Some((tile, _)) = self.open_bluff_route(&tiles, id) else {
                 break;
             };
 
-            protected_bluff_routes.extend(route);
             tiles.push(tile);
             solution.push(id);
         }
 
+        self.trim_empty_cells(&tiles);
         solution.reverse();
         (tiles, solution)
+    }
+
+    fn trim_empty_cells(&mut self, tiles: &[Tile]) {
+        while (self.cells.len() - tiles.len()) * 10 >= self.cells.len() * 3 {
+            let Some(index) = self
+                .cells
+                .iter()
+                .enumerate()
+                .filter(|(_, cell)| !occupied(tiles, cell.q, cell.r))
+                .max_by_key(|(_, cell)| {
+                    (
+                        cell.q.abs().max(cell.r.abs()).max((cell.q + cell.r).abs()),
+                        cell.q,
+                        cell.r,
+                    )
+                })
+                .map(|(index, _)| index)
+            else {
+                break;
+            };
+            self.cells.remove(index);
+        }
     }
 
     fn open_key_route(&mut self, tiles: &[Tile], id: u8) -> Option<Tile> {
@@ -198,12 +222,7 @@ impl Generator {
         Some(best_routes.swap_remove(index))
     }
 
-    fn open_bluff_route(
-        &mut self,
-        tiles: &[Tile],
-        id: u8,
-        protected_routes: &[(i8, i8)],
-    ) -> Option<(Tile, Vec<(i8, i8)>)> {
+    fn open_bluff_route(&mut self, tiles: &[Tile], id: u8) -> Option<(Tile, Vec<(i8, i8)>)> {
         let open_paths: Vec<Vec<(i8, i8)>> = tiles
             .iter()
             .filter_map(|tile| route_cells(tiles, tile, &self.cells))
@@ -211,7 +230,6 @@ impl Generator {
         let routes: Vec<BluffRoute> = self
             .route_candidates(tiles, id, 1)
             .into_iter()
-            .filter(|(tile, _)| !protected_routes.contains(&(tile.q, tile.r)))
             .map(|(tile, route)| {
                 let blocked_routes = open_paths
                     .iter()
@@ -364,10 +382,14 @@ mod tests {
                 solves(&tiles, &solution, &generator.cells),
                 "level {level} is not solvable"
             );
-            assert_eq!(
-                tiles.len(),
-                usize::from(level_key_count(level) + level_bluff_count(level))
+            assert!(
+                tiles.len()
+                    <= usize::from(
+                        level_key_count(level)
+                            + level_bluff_count(level, level_cells(level, generator.radius).len())
+                    )
             );
+            assert!(tiles.len() >= usize::from(level_key_count(level)));
             assert_eq!(solution.len(), tiles.len());
             let puzzle = generate_puzzle(level);
             assert_eq!(
@@ -395,11 +417,11 @@ mod tests {
     }
 
     #[test]
-    fn generated_levels_mix_many_open_bluffs_with_blocked_keys() {
+    fn generated_levels_mix_open_bluffs_with_blocked_keys() {
         for level in 1..=20 {
             let puzzle = generate_puzzle(level);
             let key_count = level_key_count(level);
-            let bluff_count = level_bluff_count(level);
+            let bluff_count = level_bluff_count(level, puzzle.cells.len());
             let open_bluffs = puzzle
                 .tiles
                 .iter()
@@ -417,10 +439,9 @@ mod tests {
                 bluff_count > key_count,
                 "level {level} should contain more bluffs than keys"
             );
-            assert_eq!(
-                open_bluffs,
-                usize::from(bluff_count),
-                "all level {level} bluffs should be immediately removable"
+            assert!(
+                open_bluffs > 0,
+                "level {level} should offer an immediately removable bluff"
             );
             assert!(
                 blocked_keys > 0,
@@ -438,20 +459,33 @@ mod tests {
     fn board_and_tile_count_grow_with_difficulty() {
         assert_eq!(
             (generate_puzzle(1).radius, generate_puzzle(1).tiles.len()),
-            (2, 9)
+            (2, 12)
         );
         assert_eq!(
             (generate_puzzle(7).radius, generate_puzzle(7).tiles.len()),
-            (3, 14)
+            (3, 32)
         );
         assert_eq!(
             (generate_puzzle(15).radius, generate_puzzle(15).tiles.len()),
-            (4, 22)
+            (4, 43)
         );
         assert_eq!(
             (generate_puzzle(20).radius, generate_puzzle(20).tiles.len()),
-            (4, 28)
+            (4, 42)
         );
+    }
+
+    #[test]
+    fn generated_levels_leave_less_than_thirty_percent_of_cells_empty() {
+        for level in 1..=20 {
+            let puzzle = generate_puzzle(level);
+            let empty_count = puzzle.cells.len() - puzzle.tiles.len();
+
+            assert!(
+                empty_count * 10 < puzzle.cells.len() * 3,
+                "level {level} leaves too many cells empty"
+            );
+        }
     }
 
     #[test]

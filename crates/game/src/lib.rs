@@ -140,6 +140,58 @@ struct BluffRoute {
     blocked_routes: usize,
 }
 
+fn coordinate_distance(left: (i8, i8), right: (i8, i8)) -> i8 {
+    let dq = left.0 - right.0;
+    let dr = left.1 - right.1;
+    dq.abs().max(dr.abs()).max((dq + dr).abs())
+}
+
+fn hex_distance(left: &Tile, right: &Tile) -> i8 {
+    coordinate_distance((left.q, left.r), (right.q, right.r))
+}
+
+fn same_direction_cluster_size(tiles: &[Tile], candidate: &Tile) -> usize {
+    let same_direction: Vec<&Tile> = tiles
+        .iter()
+        .filter(|tile| tile.direction == candidate.direction)
+        .collect();
+    let mut connected = vec![false; same_direction.len()];
+    let mut frontier = vec![(candidate.q, candidate.r)];
+
+    while let Some(current) = frontier.pop() {
+        for (index, tile) in same_direction.iter().enumerate() {
+            if !connected[index] && coordinate_distance(current, (tile.q, tile.r)) == 1 {
+                connected[index] = true;
+                frontier.push((tile.q, tile.r));
+            }
+        }
+    }
+
+    connected.into_iter().filter(|value| *value).count() + 1
+}
+
+fn direction_spread_score(tiles: &[Tile], candidate: &Tile) -> (usize, usize, usize, usize) {
+    let same_direction: Vec<&Tile> = tiles
+        .iter()
+        .filter(|tile| tile.direction == candidate.direction)
+        .collect();
+    let adjacent = same_direction
+        .iter()
+        .filter(|tile| hex_distance(tile, candidate) == 1)
+        .count();
+    let nearby = same_direction
+        .iter()
+        .filter(|tile| hex_distance(tile, candidate) == 2)
+        .count();
+
+    (
+        same_direction_cluster_size(tiles, candidate),
+        adjacent,
+        nearby,
+        same_direction.len(),
+    )
+}
+
 impl Generator {
     fn new(level: u8) -> Self {
         let radius = level_radius(level);
@@ -226,6 +278,11 @@ impl Generator {
             .into_iter()
             .filter_map(|(tile, count)| (count == most_blocked).then_some(tile))
             .collect();
+        let best_spread = best_routes
+            .iter()
+            .map(|tile| direction_spread_score(tiles, tile))
+            .min()?;
+        best_routes.retain(|tile| direction_spread_score(tiles, tile) == best_spread);
 
         let index = self.rng.index(best_routes.len());
         Some(best_routes.swap_remove(index))
@@ -261,10 +318,16 @@ impl Generator {
         let mut best_routes: Vec<(Tile, Vec<(i8, i8)>)> = routes
             .into_iter()
             .filter_map(|route| {
-                (route.blocked_routes == fewest_blocked && route.cells.len() == longest_route)
+                (route.blocked_routes == fewest_blocked
+                    && route.cells.len().saturating_add(1) >= longest_route)
                     .then_some((route.tile, route.cells))
             })
             .collect();
+        let best_spread = best_routes
+            .iter()
+            .map(|(tile, _)| direction_spread_score(tiles, tile))
+            .min()?;
+        best_routes.retain(|(tile, _)| direction_spread_score(tiles, tile) == best_spread);
 
         let index = self.rng.index(best_routes.len());
         Some(best_routes.swap_remove(index))
@@ -516,6 +579,32 @@ mod tests {
             assert!(
                 blocked_keys >= minimum,
                 "level {level} should begin with at least {minimum} dependent tiles"
+            );
+        }
+    }
+
+    #[test]
+    fn generated_levels_scatter_same_direction_tiles() {
+        for level in 1..=20 {
+            let puzzle = generate_puzzle(level);
+            let mut adjacent_pairs = 0;
+            let mut same_direction_pairs = 0;
+
+            for (index, left) in puzzle.tiles.iter().enumerate() {
+                for right in puzzle.tiles.iter().skip(index + 1) {
+                    if hex_distance(left, right) != 1 {
+                        continue;
+                    }
+                    adjacent_pairs += 1;
+                    if left.direction == right.direction {
+                        same_direction_pairs += 1;
+                    }
+                }
+            }
+
+            assert!(
+                same_direction_pairs * 5 <= adjacent_pairs,
+                "level {level} clusters too many same-direction tiles"
             );
         }
     }

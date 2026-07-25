@@ -7,18 +7,27 @@ import {
   DIRECTION_COLORS,
   boardMetrics,
   boardPosition,
-  isInside,
+  fitBoardLayout,
+  isBoardCell,
+  levelOutcome,
   rollTile,
 } from "./game.js";
 
-test("recognizes cells inside a radius-two hex board", () => {
-  assert.equal(isInside(0, 0, 2), true);
-  assert.equal(isInside(2, -2, 2), true);
-  assert.equal(isInside(2, 1, 2), false);
+const radiusTwoCells = [];
+for (let q = -2; q <= 2; q += 1) {
+  for (let r = -2; r <= 2; r += 1) {
+    if (Math.abs(q + r) <= 2) radiusTwoCells.push({ q, r });
+  }
+}
+
+test("recognizes cells in an explicit board shape", () => {
+  assert.equal(isBoardCell(radiusTwoCells, 0, 0), true);
+  assert.equal(isBoardCell(radiusTwoCells, 2, -2), true);
+  assert.equal(isBoardCell(radiusTwoCells, 2, 1), false);
 });
 
 test("rolls through open cells and exits the board in one action", () => {
-  const result = rollTile([{ id: 1, q: 0, r: 0, direction: 0 }], 1, 2);
+  const result = rollTile([{ id: 1, q: 0, r: 0, direction: 0 }], 1, radiusTwoCells);
   assert.equal(result.moved, true);
   assert.equal(result.removed, true);
   assert.deepEqual(
@@ -37,7 +46,7 @@ test("returns the complete path but keeps state unchanged after a collision", ()
     { id: 1, q: 0, r: 0, direction: 0 },
     { id: 2, q: 2, r: 0, direction: 3 },
   ];
-  const result = rollTile(tiles, 1, 2);
+  const result = rollTile(tiles, 1, radiusTwoCells);
   assert.equal(result.moved, false);
   assert.equal(result.blocked, true);
   assert.deepEqual(result.path.map(({ q, r }) => [q, r]), [[1, 0]]);
@@ -50,7 +59,7 @@ test("detects an immediate collision without adding a path step", () => {
     { id: 1, q: 0, r: 0, direction: 0 },
     { id: 2, q: 1, r: 0, direction: 3 },
   ];
-  const result = rollTile(tiles, 1, 2);
+  const result = rollTile(tiles, 1, radiusTwoCells);
   assert.equal(result.blocked, true);
   assert.deepEqual(result.path, []);
 });
@@ -61,9 +70,9 @@ test("accepts rapid launches when their click order clears the route", () => {
     { id: 2, q: 1, r: 0, direction: 2 },
   ];
 
-  assert.equal(rollTile(tiles, 1, 2).blocked, true);
-  const firstLaunch = rollTile(tiles, 2, 2);
-  const secondLaunch = rollTile(firstLaunch.tiles, 1, 2);
+  assert.equal(rollTile(tiles, 1, radiusTwoCells).blocked, true);
+  const firstLaunch = rollTile(tiles, 2, radiusTwoCells);
+  const secondLaunch = rollTile(firstLaunch.tiles, 1, radiusTwoCells);
 
   assert.equal(firstLaunch.moved, true);
   assert.equal(secondLaunch.moved, true);
@@ -71,7 +80,11 @@ test("accepts rapid launches when their click order clears the route", () => {
 });
 
 test("keeps the arrow direction unchanged across every step", () => {
-  const result = rollTile([{ id: 1, q: 0, r: 0, direction: 1 }], 1, 2);
+  const result = rollTile(
+    [{ id: 1, q: 0, r: 0, direction: 1 }],
+    1,
+    radiusTwoCells,
+  );
   assert.equal(result.moved, true);
   assert.deepEqual(
     result.path.map(({ q, r, direction }) => [q, r, direction]),
@@ -81,6 +94,27 @@ test("keeps the arrow direction unchanged across every step", () => {
       [3, -3, 1],
     ],
   );
+});
+
+test("treats an internal hole as an exit", () => {
+  const cellsWithHole = radiusTwoCells.filter(({ q, r }) => q !== 1 || r !== 0);
+  const result = rollTile(
+    [{ id: 1, q: 0, r: 0, direction: 0 }],
+    1,
+    cellsWithHole,
+  );
+
+  assert.equal(result.moved, true);
+  assert.equal(result.path.length, 1);
+  assert.equal(result.path[0].outside, true);
+  assert.deepEqual([result.path[0].q, result.path[0].r], [1, 0]);
+});
+
+test("ends only after the last action and active animations settle", () => {
+  assert.equal(levelOutcome(3, 0, 1), "playing");
+  assert.equal(levelOutcome(3, 0, 0), "failed");
+  assert.equal(levelOutcome(0, 0, 0), "cleared");
+  assert.equal(levelOutcome(3, 1, 0), "playing");
 });
 
 test("maps arrow angles to the actual six movement directions", () => {
@@ -103,6 +137,11 @@ test("scales larger boards while keeping their hexagonal proportions", () => {
   assert.deepEqual(boardMetrics(3), { width: 82, height: 71 });
   assert.deepEqual(boardMetrics(4), { width: 67, height: 58 });
   assert.deepEqual(boardPosition(1, 0, 4), { x: 50.25, y: 29 });
+
+  const layout = fitBoardLayout(radiusTwoCells, 320, 260);
+  assert.ok(layout.boardWidth <= 320);
+  assert.ok(layout.boardHeight <= 260);
+  assert.equal(Math.round((layout.width * 90) / 104), Math.round(layout.height));
 });
 
 test("assigns exactly one unique color to each direction", () => {

@@ -550,20 +550,20 @@ button:focus-visible {
   min-height: 540px;
   display: grid;
   place-items: center;
-  overflow: hidden;
+  overflow: clip;
   perspective: 1200px;
   perspective-origin: 50% 42%;
 }
 
 .board {
   position: relative;
-  width: 110px;
-  height: 96px;
+  width: 620px;
+  height: 500px;
   --hex-width: 104px;
   --hex-height: 90px;
   --tile-depth: 9px;
   --arrow-size: 41px;
-  transform: rotateX(10deg) scale(1.06);
+  transform: rotateX(8deg);
   transform-style: preserve-3d;
 }
 
@@ -578,7 +578,8 @@ button:focus-visible {
 
 .cell {
   clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
-  background: #b7c0c7;
+  background: #bdc8cc;
+  filter: drop-shadow(0 5px 0 #aab6bb);
   transform-style: preserve-3d;
 }
 
@@ -587,17 +588,19 @@ button:focus-visible {
   position: absolute;
   inset: 0;
   clip-path: inherit;
-  background: #d8dfe3;
-  box-shadow: inset 0 0 0 3px #c5ced3;
+  background: linear-gradient(145deg, #f1f5f5 4%, #d8e0e2 62%, #cbd5d8 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -3px 0 rgba(122, 139, 147, 0.12);
   transform: translateZ(var(--tile-depth));
 }
 
 .cell::after {
   content: "";
   position: absolute;
-  inset: 10px;
+  inset: 9%;
   clip-path: inherit;
-  background: rgba(255, 255, 255, 0.45);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.58), transparent 58%);
   transform: translateZ(calc(var(--tile-depth) + 1px));
 }
 
@@ -622,7 +625,9 @@ button:focus-visible {
   transform: translateZ(20px) rotateX(var(--roll, 0deg));
   transform-style: preserve-3d;
   will-change: transform;
-  filter: drop-shadow(0 9px 0 var(--tile-shadow));
+  filter:
+    drop-shadow(0 8px 0 var(--tile-shadow))
+    drop-shadow(0 12px 9px rgba(63, 56, 81, 0.18));
   transition:
     transform 230ms cubic-bezier(0.18, 0.86, 0.3, 1.12),
     filter 180ms ease,
@@ -635,9 +640,18 @@ button:focus-visible {
   display: grid;
   place-items: center;
   clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
-  background: var(--tile-color);
+  background:
+    radial-gradient(circle at 34% 20%, rgba(255, 255, 255, 0.5), transparent 34%),
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--tile-color), white 18%),
+      var(--tile-color) 48%,
+      color-mix(in srgb, var(--tile-color), black 8%)
+    );
   backface-visibility: hidden;
-  box-shadow: inset 0 -5px 0 rgba(63, 56, 81, 0.08);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -6px 0 rgba(63, 56, 81, 0.12);
 }
 
 .tile-face-back {
@@ -647,9 +661,22 @@ button:focus-visible {
 .tile-face::before {
   content: "";
   position: absolute;
-  inset: 7px;
+  inset: 7%;
   clip-path: inherit;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.2), transparent 55%);
+  border: max(2px, calc(var(--hex-width) * 0.025)) solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.22), transparent 58%);
+}
+
+.tile-face::after {
+  content: "";
+  position: absolute;
+  left: 29%;
+  top: 13%;
+  width: 25%;
+  height: 9%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.44);
+  transform: rotate(-8deg);
 }
 
 .tile:not(:disabled):hover,
@@ -800,7 +827,8 @@ button:focus-visible {
 }
 
 .loading,
-.complete {
+.complete,
+.game-over {
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -834,6 +862,10 @@ button:focus-visible {
   animation: complete-in 500ms cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 
+.game-over {
+  animation: complete-in 420ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
 @keyframes complete-in {
   from { opacity: 0; transform: scale(0.88); }
 }
@@ -864,7 +896,31 @@ button:focus-visible {
   font-weight: 900;
 }
 
+.game-over-mark {
+  width: 82px;
+  height: 82px;
+  margin: 20px 0 14px;
+  display: grid;
+  place-items: center;
+  border: 7px solid white;
+  border-radius: 30px;
+  background: var(--pink);
+  box-shadow: 0 8px 0 var(--pink-dark);
+  color: white;
+  font-size: 2.5rem;
+  font-weight: 900;
+  transform: rotate(-5deg);
+}
+
 .complete > p:first-of-type {
+  margin: 10px 0 2px;
+  color: var(--pink-dark);
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+}
+
+.game-over > p:first-of-type {
   margin: 10px 0 2px;
   color: var(--pink-dark);
   font-size: 0.7rem;
@@ -878,11 +934,26 @@ button:focus-visible {
   letter-spacing: -0.05em;
 }
 
+.game-over h2 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  letter-spacing: -0.05em;
+}
+
 .complete > p:last-of-type {
   margin: 10px 0 24px;
   color: var(--muted);
   font-size: 0.85rem;
   font-weight: 700;
+}
+
+.game-over > p:last-of-type {
+  max-width: 340px;
+  margin: 10px 20px 24px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.7;
 }
 
 .complete-actions {
@@ -985,16 +1056,12 @@ button:focus-visible {
   }
 
   .status-row > div {
-    min-height: 62px;
+    min-height: 78px;
   }
 
   .board-frame {
     min-height: 430px;
     margin: 0;
-  }
-
-  .board {
-    transform: rotateX(10deg) scale(0.72);
   }
 
   .message {

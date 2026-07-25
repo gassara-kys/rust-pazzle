@@ -10,7 +10,7 @@
     <meta name="theme-color" content="#fff7e8" />
     <title>HEX DRIFT — ころころ六角パズル</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/styles.css?v=14" />
+    <link rel="stylesheet" href="/styles.css?v=15" />
   </head>
   <body>
     <div class="sky-shape sky-shape-one" aria-hidden="true"></div>
@@ -97,7 +97,7 @@
             </div>
 
             <div class="board-frame">
-              <div id="board" class="board" aria-label="六角形パズルボード"></div>
+              <div id="board" class="board" aria-label="六角タイルのパズルボード"></div>
               <div id="loading" class="loading">
                 <span class="loading-face">• ᴗ •</span>
                 <p>ステージをつくっています…</p>
@@ -115,6 +115,15 @@
                   </button>
                 </div>
               </div>
+              <div id="game-over" class="game-over" hidden>
+                <span class="game-over-mark" aria-hidden="true">↻</span>
+                <p>ACTIONS OVER</p>
+                <h2>もう一回いこう！</h2>
+                <p>タイルを流す順番を変えると、きっと抜けられます。</p>
+                <button id="retry-level" class="big-button small" type="button">
+                  <span>もう一度</span><b>→</b>
+                </button>
+              </div>
             </div>
 
             <p id="message" class="message" aria-live="polite">
@@ -126,6 +135,6 @@
       </section>
     </main>
 
-    <script type="module" src="/app.js?v=14"></script>
+    <script type="module" src="/app.js?v=15"></script>
   </body>
 </html>

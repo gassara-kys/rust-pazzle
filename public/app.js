@@ -1,8 +1,9 @@
 import {
   ARROW_ROTATIONS,
   DIRECTION_COLORS,
-  boardMetrics,
   boardPosition,
+  fitBoardLayout,
+  levelOutcome,
   rollTile,
 } from "./game.js";
 import { createSoundPlayer } from "./sound.js";
@@ -13,8 +14,10 @@ const screens = {
   puzzle: document.querySelector("#puzzle-screen"),
 };
 const board = document.querySelector("#board");
+const boardFrame = document.querySelector(".board-frame");
 const loading = document.querySelector("#loading");
 const complete = document.querySelector("#complete");
+const gameOver = document.querySelector("#game-over");
 const message = document.querySelector("#message");
 const stageGrid = document.querySelector("#stage-grid");
 const levelNumber = document.querySelector("#level-number");
@@ -42,6 +45,8 @@ let tiles = [];
 let moves = 0;
 let history = [];
 let loadingLevel = false;
+let gameEnded = false;
+let boardLayout;
 const animatingTiles = new Set();
 
 function delay(milliseconds) {
@@ -89,26 +94,32 @@ function renderStages() {
 
 function renderBoard() {
   board.replaceChildren();
-  const { width, height } = boardMetrics(puzzle.radius);
+  boardLayout = fitBoardLayout(
+    puzzle.cells,
+    Math.max(280, boardFrame.clientWidth - 16),
+    Math.max(360, boardFrame.clientHeight - 16),
+  );
+  const { width, height } = boardLayout;
   board.style.setProperty("--hex-width", `${width}px`);
   board.style.setProperty("--hex-height", `${height}px`);
   board.style.setProperty("--tile-depth", `${Math.max(5, Math.round(width * 0.085))}px`);
   board.style.setProperty("--arrow-size", `${Math.round(width * 0.39)}px`);
+  board.style.width = `${boardLayout.boardWidth}px`;
+  board.style.height = `${boardLayout.boardHeight}px`;
 
-  for (let q = -puzzle.radius; q <= puzzle.radius; q += 1) {
-    for (let r = -puzzle.radius; r <= puzzle.radius; r += 1) {
-      if (Math.abs(q + r) > puzzle.radius) continue;
-      const cell = document.createElement("span");
-      const { x, y } = boardPosition(q, r, puzzle.radius);
-      cell.className = "cell";
-      cell.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-      board.append(cell);
-    }
-  }
+  puzzle.cells.forEach(({ q, r }) => {
+    const cell = document.createElement("span");
+    const { x, y } = boardPosition(q, r, boardLayout);
+    cell.className = "cell";
+    cell.dataset.q = q;
+    cell.dataset.r = r;
+    cell.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    board.append(cell);
+  });
 
   tiles.forEach((tile) => {
     const button = document.createElement("button");
-    const { x, y } = boardPosition(tile.q, tile.r, puzzle.radius);
+    const { x, y } = boardPosition(tile.q, tile.r, boardLayout);
     button.type = "button";
     const colors = DIRECTION_COLORS[tile.direction];
     button.className = `tile direction-${tile.direction}`;
@@ -149,14 +160,17 @@ function updateRemainingActions() {
 
 function updateControls() {
   const isAnimating = animatingTiles.size > 0;
-  undoButton.disabled = isAnimating || history.length === 0 || tiles.length === 0;
+  const noActionsLeft = moves >= puzzle.moveLimit;
+  undoButton.disabled = isAnimating || gameEnded || history.length === 0 || tiles.length === 0;
   resetButton.disabled = isAnimating;
   board.setAttribute("aria-busy", String(isAnimating));
+  board.setAttribute("aria-disabled", String(gameEnded || noActionsLeft));
 
   board.querySelectorAll(".tile").forEach((tile) => {
     const id = Number.parseInt(tile.dataset.id, 10);
     const isOnBoard = tiles.some((candidate) => candidate.id === id);
-    tile.disabled = animatingTiles.has(id) || !isOnBoard;
+    tile.disabled =
+      gameEnded || noActionsLeft || animatingTiles.has(id) || !isOnBoard;
   });
 }
 
@@ -170,7 +184,7 @@ function setTileAnimating(id, value) {
 }
 
 function tileTransform(state) {
-  const { x, y } = boardPosition(state.q, state.r, puzzle.radius);
+  const { x, y } = boardPosition(state.q, state.r, boardLayout);
   return `translate3d(${x}px, ${y}px, 0)`;
 }
 
@@ -291,8 +305,8 @@ async function animateRejected(element, result, original, turn) {
   const endpoint = result.path.at(-1) ?? original;
 
   if (result.collision) {
-    const from = boardPosition(endpoint.q, endpoint.r, puzzle.radius);
-    const to = boardPosition(result.collision.q, result.collision.r, puzzle.radius);
+    const from = boardPosition(endpoint.q, endpoint.r, boardLayout);
+    const to = boardPosition(result.collision.q, result.collision.r, boardLayout);
     const bumpX = from.x + (to.x - from.x) * 0.24;
     const bumpY = from.y + (to.y - from.y) * 0.24;
     element.style.transform = `translate3d(${bumpX}px, ${bumpY}px, 0)`;
@@ -312,11 +326,13 @@ async function animateRejected(element, result, original, turn) {
 }
 
 async function play(id, element) {
-  if (animatingTiles.has(id) || tiles.length === 0) return;
+  if (gameEnded || moves >= puzzle.moveLimit || animatingTiles.has(id) || tiles.length === 0) {
+    return;
+  }
 
   const originalTiles = structuredClone(tiles);
   const original = originalTiles.find((tile) => tile.id === id);
-  const result = rollTile(tiles, id, puzzle.radius);
+  const result = rollTile(tiles, id, puzzle.cells);
   if (!original) return;
 
   moves += 1;
@@ -337,6 +353,7 @@ async function play(id, element) {
   if (!result.moved) {
     await animateRejected(element, result, original, turn);
     setTileAnimating(id, false);
+    settleLevel();
     return;
   }
 
@@ -345,15 +362,27 @@ async function play(id, element) {
   await delay(STEP_MS);
   element.remove();
   setTileAnimating(id, false);
+  settleLevel();
+}
 
-  if (tiles.length === 0 && animatingTiles.size === 0) {
+function settleLevel() {
+  if (gameEnded) return;
+  const outcome = levelOutcome(
+    tiles.length,
+    puzzle.moveLimit - moves,
+    animatingTiles.size,
+  );
+  if (outcome === "cleared") {
     finishLevel();
+  } else if (outcome === "failed") {
+    finishGameOver();
   } else if (animatingTiles.size === 0) {
     message.textContent = "いい順番！ つぎも流してみよう。";
   }
 }
 
 function finishLevel() {
+  gameEnded = true;
   const key = `hex-drift-best-${level}`;
   const previous = Number.parseInt(localStorage.getItem(key) ?? "0", 10);
   if (previous === 0 || moves < previous) {
@@ -366,6 +395,16 @@ function finishLevel() {
   complete.hidden = false;
   sound.clear();
   updateBest();
+  updateControls();
+}
+
+function finishGameOver() {
+  gameEnded = true;
+  gameOver.hidden = false;
+  message.classList.add("is-error");
+  message.textContent = "アクションを使い切りました。順番を変えてもう一度！";
+  sound.blocked();
+  updateControls();
 }
 
 function updateSoundButton() {
@@ -385,8 +424,10 @@ async function loadLevel(nextLevel) {
   showScreen("puzzle");
   loading.hidden = false;
   complete.hidden = true;
+  gameOver.hidden = true;
   history = [];
   moves = 0;
+  gameEnded = false;
 
   try {
     const puzzles = await puzzleCatalog;
@@ -446,9 +487,15 @@ resetButton.addEventListener("click", () => {
   moves = 0;
   history = [];
   complete.hidden = true;
+  gameOver.hidden = true;
+  gameEnded = false;
   message.classList.remove("is-error");
   message.textContent = "最初の並びに戻しました。";
   renderBoard();
+});
+
+document.querySelector("#retry-level").addEventListener("click", () => {
+  if (animatingTiles.size === 0) loadLevel(level);
 });
 
 undoButton.addEventListener("click", () => {
@@ -463,5 +510,8 @@ undoButton.addEventListener("click", () => {
 });
 
 window.addEventListener("hashchange", routeFromHash);
+window.addEventListener("resize", () => {
+  if (puzzle && animatingTiles.size === 0 && !screens.puzzle.hidden) renderBoard();
+});
 updateSoundButton();
 routeFromHash();

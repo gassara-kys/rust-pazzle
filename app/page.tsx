@@ -125,7 +125,7 @@ export default function Home() {
               </div>
 
               <div className="board-frame">
-                <div id="board" className="board" aria-label="六角形パズルボード" />
+                <div id="board" className="board" aria-label="六角タイルのパズルボード" />
                 <div id="loading" className="loading">
                   <span className="loading-face">• ᴗ •</span>
                   <p>ステージをつくっています…</p>
@@ -150,6 +150,18 @@ export default function Home() {
                     </button>
                   </div>
                 </div>
+                <div id="game-over" className="game-over" hidden>
+                  <span className="game-over-mark" aria-hidden="true">
+                    ↻
+                  </span>
+                  <p>ACTIONS OVER</p>
+                  <h2>もう一回いこう！</h2>
+                  <p>タイルを流す順番を変えると、きっと抜けられます。</p>
+                  <button id="retry-level" className="big-button small" type="button">
+                    <span>もう一度</span>
+                    <b>→</b>
+                  </button>
+                </div>
               </div>
 
               <p id="message" className="message" aria-live="polite">
@@ -162,7 +174,7 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <Script type="module" src="/app.js?v=14" strategy="afterInteractive" />
+      <Script type="module" src="/app.js?v=15" strategy="afterInteractive" />
     </>
   );
 }

@@ -12,12 +12,19 @@ pub struct Tile {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cell {
+    pub q: i8,
+    pub r: i8,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Puzzle {
     pub level: u8,
     pub title: String,
     pub radius: u8,
     pub move_limit: u16,
+    pub cells: Vec<Cell>,
     pub tiles: Vec<Tile>,
 }
 
@@ -27,13 +34,14 @@ pub fn generate_puzzle(level: u8) -> Puzzle {
     let (mut tiles, solution) = generator.generate();
     tiles.sort_by_key(|tile| tile.id);
 
-    debug_assert!(solves(&tiles, &solution, generator.radius));
+    debug_assert!(solves(&tiles, &solution, &generator.cells));
 
     Puzzle {
         level,
         title: level_title(level).to_owned(),
         radius: generator.radius as u8,
         move_limit: solution.len() as u16 + generator.radius as u16 + 1,
+        cells: generator.cells,
         tiles,
     }
 }
@@ -73,9 +81,44 @@ fn level_title(level: u8) -> &'static str {
     TITLES[(level as usize - 1) % TITLES.len()]
 }
 
+fn level_cells(level: u8, radius: i8) -> Vec<Cell> {
+    let mut cells = Vec::new();
+
+    for q in -radius..=radius {
+        for r in -radius..=radius {
+            let in_hex = q.abs() <= radius && r.abs() <= radius && (q + r).abs() <= radius;
+            let keep = match (level - 1) % 5 {
+                0 => in_hex && (q, r) != (radius, 0) && (q, r) != (-radius, 0),
+                1 => (q, r) != (0, 0) && (q, r) != (radius, radius) && (q, r) != (-radius, -radius),
+                2 => {
+                    (in_hex || (q + r == radius + 1 && q > 0))
+                        && (q, r) != (0, 0)
+                        && (q, r) != (-radius, radius)
+                }
+                3 => (q.abs() <= 1 || r.abs() <= 1 || (q + r).abs() <= 1) && (q, r) != (0, 0),
+                _ => {
+                    (q, r) != (radius, radius)
+                        && (q, r) != (-radius, -radius)
+                        && (q, r) != (radius, -radius)
+                        && (q, r) != (-radius, radius)
+                        && (q, r) != (0, 0)
+                        && (radius < 3 || (q, r) != (1, -1))
+                }
+            };
+
+            if keep {
+                cells.push(Cell { q, r });
+            }
+        }
+    }
+
+    cells
+}
+
 struct Generator {
     rng: XorShift64,
     radius: i8,
+    cells: Vec<Cell>,
     key_count: u8,
     bluff_count: u8,
 }
@@ -88,9 +131,11 @@ struct BluffRoute {
 
 impl Generator {
     fn new(level: u8) -> Self {
+        let radius = level_radius(level);
         Self {
             rng: XorShift64::new(0x7A11_DA7A_C0DE_0000 ^ u64::from(level)),
-            radius: level_radius(level),
+            radius,
+            cells: level_cells(level, radius),
             key_count: level_key_count(level),
             bluff_count: level_bluff_count(level),
         }
@@ -129,7 +174,7 @@ impl Generator {
     fn open_key_route(&mut self, tiles: &[Tile], id: u8) -> Option<Tile> {
         let open_paths: Vec<Vec<(i8, i8)>> = tiles
             .iter()
-            .filter_map(|tile| route_cells(tiles, tile, self.radius))
+            .filter_map(|tile| route_cells(tiles, tile, &self.cells))
             .collect();
         let routes: Vec<(Tile, usize)> = self
             .route_candidates(tiles, id, 2)
@@ -161,7 +206,7 @@ impl Generator {
     ) -> Option<(Tile, Vec<(i8, i8)>)> {
         let open_paths: Vec<Vec<(i8, i8)>> = tiles
             .iter()
-            .filter_map(|tile| route_cells(tiles, tile, self.radius))
+            .filter_map(|tile| route_cells(tiles, tile, &self.cells))
             .collect();
         let routes: Vec<BluffRoute> = self
             .route_candidates(tiles, id, 1)
@@ -206,23 +251,21 @@ impl Generator {
     ) -> Vec<(Tile, Vec<(i8, i8)>)> {
         let mut routes = Vec::new();
 
-        for q in -self.radius..=self.radius {
-            for r in -self.radius..=self.radius {
-                if !inside(q, r, self.radius) || occupied(tiles, q, r) {
-                    continue;
-                }
-                for direction in 0..DIRECTIONS.len() {
-                    let tile = Tile {
-                        id,
-                        q,
-                        r,
-                        direction: direction as u8,
-                    };
-                    if let Some(route) = route_cells(tiles, &tile, self.radius)
-                        && route.len() + 1 >= minimum_steps
-                    {
-                        routes.push((tile, route));
-                    }
+        for cell in &self.cells {
+            if occupied(tiles, cell.q, cell.r) {
+                continue;
+            }
+            for direction in 0..DIRECTIONS.len() {
+                let tile = Tile {
+                    id,
+                    q: cell.q,
+                    r: cell.r,
+                    direction: direction as u8,
+                };
+                if let Some(route) = route_cells(tiles, &tile, &self.cells)
+                    && route.len() + 1 >= minimum_steps
+                {
+                    routes.push((tile, route));
                 }
             }
         }
@@ -231,11 +274,11 @@ impl Generator {
     }
 }
 
-fn apply_move(tiles: &mut Vec<Tile>, id: u8, radius: i8) -> bool {
+fn apply_move(tiles: &mut Vec<Tile>, id: u8, cells: &[Cell]) -> bool {
     let Some(index) = tiles.iter().position(|tile| tile.id == id) else {
         return false;
     };
-    if route_steps(tiles, &tiles[index], radius).is_none() {
+    if route_steps(tiles, &tiles[index], cells).is_none() {
         return false;
     }
 
@@ -243,11 +286,11 @@ fn apply_move(tiles: &mut Vec<Tile>, id: u8, radius: i8) -> bool {
     true
 }
 
-fn route_steps(tiles: &[Tile], tile: &Tile, radius: i8) -> Option<usize> {
-    route_cells(tiles, tile, radius).map(|cells| cells.len() + 1)
+fn route_steps(tiles: &[Tile], tile: &Tile, cells: &[Cell]) -> Option<usize> {
+    route_cells(tiles, tile, cells).map(|route| route.len() + 1)
 }
 
-fn route_cells(tiles: &[Tile], tile: &Tile, radius: i8) -> Option<Vec<(i8, i8)>> {
+fn route_cells(tiles: &[Tile], tile: &Tile, cells: &[Cell]) -> Option<Vec<(i8, i8)>> {
     let mut moving = tile.clone();
     let mut path = Vec::new();
 
@@ -255,7 +298,7 @@ fn route_cells(tiles: &[Tile], tile: &Tile, radius: i8) -> Option<Vec<(i8, i8)>>
         let (dq, dr) = DIRECTIONS[moving.direction as usize];
         let next = (moving.q + dq, moving.r + dr);
 
-        if !inside(next.0, next.1, radius) {
+        if !contains_cell(cells, next.0, next.1) {
             return Some(path);
         }
         if occupied_except(tiles, next.0, next.1, moving.id) {
@@ -268,12 +311,9 @@ fn route_cells(tiles: &[Tile], tile: &Tile, radius: i8) -> Option<Vec<(i8, i8)>>
     }
 }
 
-fn solves(initial: &[Tile], solution: &[u8], radius: i8) -> bool {
+fn solves(initial: &[Tile], solution: &[u8], cells: &[Cell]) -> bool {
     let mut tiles = initial.to_vec();
-    solution
-        .iter()
-        .all(|id| apply_move(&mut tiles, *id, radius))
-        && tiles.is_empty()
+    solution.iter().all(|id| apply_move(&mut tiles, *id, cells)) && tiles.is_empty()
 }
 
 fn occupied(tiles: &[Tile], q: i8, r: i8) -> bool {
@@ -286,8 +326,8 @@ fn occupied_except(tiles: &[Tile], q: i8, r: i8, id: u8) -> bool {
         .any(|tile| tile.id != id && tile.q == q && tile.r == r)
 }
 
-fn inside(q: i8, r: i8, radius: i8) -> bool {
-    q.abs() <= radius && r.abs() <= radius && (q + r).abs() <= radius
+fn contains_cell(cells: &[Cell], q: i8, r: i8) -> bool {
+    cells.iter().any(|cell| cell.q == q && cell.r == r)
 }
 
 struct XorShift64(u64);
@@ -321,7 +361,7 @@ mod tests {
             let mut generator = Generator::new(level);
             let (tiles, solution) = generator.generate();
             assert!(
-                solves(&tiles, &solution, generator.radius),
+                solves(&tiles, &solution, &generator.cells),
                 "level {level} is not solvable"
             );
             assert_eq!(
@@ -344,7 +384,7 @@ mod tests {
             let movable = puzzle
                 .tiles
                 .iter()
-                .filter(|tile| route_steps(&puzzle.tiles, tile, puzzle.radius as i8).is_some())
+                .filter(|tile| route_steps(&puzzle.tiles, tile, &puzzle.cells).is_some())
                 .count();
 
             assert!(
@@ -364,13 +404,13 @@ mod tests {
                 .tiles
                 .iter()
                 .filter(|tile| tile.id >= key_count)
-                .filter(|tile| route_steps(&puzzle.tiles, tile, puzzle.radius as i8).is_some())
+                .filter(|tile| route_steps(&puzzle.tiles, tile, &puzzle.cells).is_some())
                 .count();
             let blocked_keys = puzzle
                 .tiles
                 .iter()
                 .filter(|tile| tile.id < key_count)
-                .filter(|tile| route_steps(&puzzle.tiles, tile, puzzle.radius as i8).is_none())
+                .filter(|tile| route_steps(&puzzle.tiles, tile, &puzzle.cells).is_none())
                 .count();
 
             assert!(
@@ -415,9 +455,28 @@ mod tests {
     }
 
     #[test]
+    fn stages_use_varied_board_shapes_with_holes() {
+        let shapes: Vec<Vec<(i8, i8)>> = (1..=5)
+            .map(|level| {
+                generate_puzzle(level)
+                    .cells
+                    .into_iter()
+                    .map(|cell| (cell.q, cell.r))
+                    .collect()
+            })
+            .collect();
+
+        assert!(shapes.windows(2).all(|pair| pair[0] != pair[1]));
+        assert!(!shapes[1].contains(&(0, 0)));
+        assert!(!shapes[3].contains(&(0, 0)));
+        assert!(shapes[1].iter().any(|&(q, r)| (q + r).abs() > 2));
+    }
+
+    #[test]
     fn puzzle_serializes_for_the_browser() {
         let json = serde_json::to_value(generate_puzzle(1)).expect("puzzle should serialize");
         assert!(json["moveLimit"].is_number());
+        assert!(json["cells"].is_array());
         assert!(json["tiles"].is_array());
     }
 }

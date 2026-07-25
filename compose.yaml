@@ -1,0 +1,9 @@
+services:
+  app:
+    build:
+      context: .
+    ports:
+      - "8787:8787"
+    environment:
+      PORT: "8787"
+      PUBLIC_DIR: /app/public

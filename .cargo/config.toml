@@ -1,0 +1,2 @@
+[alias]
+task = "run --quiet -p xtask --"

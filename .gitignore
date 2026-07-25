@@ -1,0 +1,11 @@
+/target
+/node_modules
+/.wrangler
+/.playwright-cli
+/.next
+/.vinext
+/dist
+/outputs
+next-env.d.ts
+/.dev.vars
+.DS_Store

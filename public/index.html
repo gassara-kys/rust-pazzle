@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="ころころ転がる六角タイルを順番に逃がす、かわいいブラウザパズル。"
+    />
+    <meta name="theme-color" content="#fff7e8" />
+    <title>HEX DRIFT — ころころ六角パズル</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/styles.css?v=14" />
+  </head>
+  <body>
+    <div class="sky-shape sky-shape-one" aria-hidden="true"></div>
+    <div class="sky-shape sky-shape-two" aria-hidden="true"></div>
+
+    <main id="app">
+      <section id="title-screen" class="screen title-screen">
+        <div class="title-cloud title-cloud-left" aria-hidden="true">● ● ●</div>
+        <div class="title-cloud title-cloud-right" aria-hidden="true">● ●</div>
+
+        <div class="hero">
+          <p class="mini-label">A TINY ROLLING PUZZLE</p>
+          <div class="hero-mark" aria-hidden="true">
+            <span class="hero-face">
+              <i></i><i></i>
+              <b>⌃</b>
+            </span>
+            <span class="hero-arrow">➜</span>
+          </div>
+          <h1>HEX<br /><span>DRIFT</span></h1>
+          <p class="hero-copy">
+            ころころ転がして、<br />
+            みんなを外へ連れ出そう。
+          </p>
+          <button id="start-game" class="big-button" type="button">
+            <span>あそぶ</span><b aria-hidden="true">→</b>
+          </button>
+          <p class="tech-note">RUST · TOKIO · CLOUDFLARE</p>
+        </div>
+      </section>
+
+      <section id="stage-screen" class="screen stage-screen" hidden>
+        <header class="page-header">
+          <button class="round-button" data-go="title" type="button" aria-label="タイトルへ戻る">←</button>
+          <div>
+            <p class="mini-label">CHOOSE YOUR PATH</p>
+            <h2>ステージをえらぶ</h2>
+          </div>
+          <div class="progress-pill">
+            <span id="clear-count">0</span><small>/ 20 CLEAR</small>
+          </div>
+        </header>
+
+        <div id="stage-grid" class="stage-grid" aria-label="ステージ一覧"></div>
+
+        <div class="stage-legend">
+          <span><i class="legend-dot cleared"></i>クリア</span>
+          <span><i class="legend-dot current"></i>未クリア</span>
+        </div>
+      </section>
+
+      <section id="puzzle-screen" class="screen puzzle-screen" hidden>
+        <header class="puzzle-header">
+          <button class="round-button" data-go="stages" type="button" aria-label="ステージ選択へ戻る">←</button>
+          <div class="puzzle-title">
+            <p>STAGE <span id="level-number">01</span></p>
+            <h2 id="level-title">FIRST LIGHT</h2>
+          </div>
+          <button
+            id="sound-toggle"
+            class="sound-button"
+            type="button"
+            aria-label="効果音をオフにする"
+            aria-pressed="true"
+          >♪</button>
+          <button id="reset" class="reset-button" type="button">↻ <span>やりなおす</span></button>
+        </header>
+
+        <div class="puzzle-layout">
+          <section class="board-card">
+            <div class="status-row" aria-live="polite">
+              <div>
+                <span>のこりタイル</span>
+                <strong id="tile-count">—</strong>
+              </div>
+              <div class="status-main">
+                <span>のこりアクション</span>
+                <strong><span id="move-count">—</span><small id="move-limit"> 回</small></strong>
+              </div>
+              <div>
+                <span>ベスト</span>
+                <strong id="best-score">—</strong>
+              </div>
+            </div>
+
+            <div class="board-frame">
+              <div id="board" class="board" aria-label="六角形パズルボード"></div>
+              <div id="loading" class="loading">
+                <span class="loading-face">• ᴗ •</span>
+                <p>ステージをつくっています…</p>
+              </div>
+              <div id="complete" class="complete" hidden>
+                <div class="confetti" aria-hidden="true">✦　●　✦</div>
+                <span class="complete-mark" aria-hidden="true">✓</span>
+                <p>STAGE CLEAR!</p>
+                <h2>みんな出られた！</h2>
+                <p id="complete-score"></p>
+                <div class="complete-actions">
+                  <button id="stage-list" class="soft-button" type="button">ステージ一覧</button>
+                  <button id="next-level" class="big-button small" type="button">
+                    <span>つぎへ</span><b>→</b>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <p id="message" class="message" aria-live="polite">
+              タイルをタップしてみよう！
+            </p>
+            <button id="undo" class="undo-button" type="button" disabled>← ひとつ戻す</button>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js?v=14"></script>
+  </body>
+</html>

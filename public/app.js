@@ -134,7 +134,7 @@ function renderBoard() {
       "aria-label",
       `矢印方向へまっすぐ進むタイル ${tile.id + 1} を転がす`,
     );
-    const face = '<span class="tile-arrow" aria-hidden="true">➤</span>';
+    const face = '<span class="tile-arrow" aria-hidden="true"></span>';
     button.innerHTML = `
       <span class="tile-roller" aria-hidden="true">
         <span class="tile-face tile-face-front">${face}</span>

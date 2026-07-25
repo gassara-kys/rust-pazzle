@@ -149,6 +149,6 @@ test("assigns exactly one unique color to each direction", () => {
   assert.equal(new Set(DIRECTION_COLORS.map(({ face }) => face)).size, DIRECTIONS.length);
   assert.deepEqual(
     DIRECTION_COLORS.map(({ face }) => face),
-    ["#35cf6d", "#3688f4", "#ff4059", "#9652ed", "#ff9634", "#ffc735"],
+    ["#58d6ad", "#62baf2", "#ff7195", "#b77ae3", "#ff9877", "#ffd255"],
   );
 });

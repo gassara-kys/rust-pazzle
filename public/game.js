@@ -12,12 +12,12 @@ export const ARROW_ROTATIONS = [30, -30, -90, -150, 150, 90];
 
 // Colors follow the reference: down-right, up-right, up, up-left, down-left, down.
 export const DIRECTION_COLORS = [
-  { face: "#35cf6d", shadow: "#17a94e" },
-  { face: "#3688f4", shadow: "#1765ca" },
-  { face: "#ff4059", shadow: "#d21f3e" },
-  { face: "#9652ed", shadow: "#702ec5" },
-  { face: "#ff9634", shadow: "#d97012" },
-  { face: "#ffc735", shadow: "#dda00d" },
+  { face: "#58d6ad", shadow: "#30b98e" },
+  { face: "#62baf2", shadow: "#3b95d2" },
+  { face: "#ff7195", shadow: "#dc4d72" },
+  { face: "#b77ae3", shadow: "#9257bd" },
+  { face: "#ff9877", shadow: "#db7354" },
+  { face: "#ffd255", shadow: "#e4af2f" },
 ];
 
 export function boardMetrics(radius = 2) {
@@ -44,8 +44,8 @@ export function fitBoardLayout(cells, availableWidth, availableHeight) {
   const maxX = Math.max(...points.map(({ x }) => x));
   const minY = Math.min(...points.map(({ y }) => y));
   const maxY = Math.max(...points.map(({ y }) => y));
-  const safeWidth = maxX - minX + base.width * 3;
-  const safeHeight = maxY - minY + base.height * 3;
+  const safeWidth = maxX - minX + base.width * 1.45;
+  const safeHeight = maxY - minY + base.height * 1.45;
   const scale = Math.min(1, availableWidth / safeWidth, availableHeight / safeHeight);
   const width = base.width * scale;
   const height = base.height * scale;
@@ -63,8 +63,8 @@ export function fitBoardLayout(cells, availableWidth, availableHeight) {
     height,
     centerX: (scaledMinX + scaledMaxX) / 2,
     centerY: (scaledMinY + scaledMaxY) / 2,
-    boardWidth: scaledMaxX - scaledMinX + width * 3,
-    boardHeight: scaledMaxY - scaledMinY + height * 3,
+    boardWidth: scaledMaxX - scaledMinX + width * 1.45,
+    boardHeight: scaledMaxY - scaledMinY + height * 1.45,
   };
 }
 

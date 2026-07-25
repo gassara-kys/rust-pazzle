@@ -14,6 +14,28 @@
   --red: #ee5470;
   --line: #e9dfd3;
   --shadow: 0 16px 0 rgba(92, 76, 105, 0.1), 0 24px 48px rgba(89, 72, 99, 0.12);
+  --soft-hex: polygon(
+    22% 4%,
+    25% 1%,
+    29% 0,
+    71% 0,
+    75% 1%,
+    78% 4%,
+    97% 44%,
+    100% 48%,
+    100% 52%,
+    97% 56%,
+    78% 96%,
+    75% 99%,
+    71% 100%,
+    29% 100%,
+    25% 99%,
+    22% 96%,
+    3% 56%,
+    0 52%,
+    0 48%,
+    3% 44%
+  );
   font-family: "Avenir Next", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
   background: var(--cream);
   color: var(--ink);
@@ -421,10 +443,12 @@ button:focus-visible {
 
 .puzzle-screen {
   padding-top: 26px;
+  padding-right: clamp(12px, 2vw, 30px);
+  padding-left: clamp(12px, 2vw, 30px);
 }
 
 .puzzle-header {
-  width: min(1320px, 100%);
+  width: min(1500px, 100%);
   margin: 0 auto 22px;
   gap: 20px;
 }
@@ -468,7 +492,7 @@ button:focus-visible {
 }
 
 .puzzle-layout {
-  width: min(980px, 100%);
+  width: min(1500px, 100%);
   margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -476,7 +500,7 @@ button:focus-visible {
 
 .board-card {
   position: relative;
-  min-height: 720px;
+  min-height: max(1080px, calc(100vh - 128px));
   padding: 20px 30px 24px;
   border: 3px solid var(--white);
   border-radius: 48px;
@@ -547,10 +571,10 @@ button:focus-visible {
 
 .board-frame {
   position: relative;
-  min-height: 540px;
+  min-height: 900px;
   display: grid;
   place-items: center;
-  overflow: clip;
+  overflow: visible;
   perspective: 1200px;
   perspective-origin: 50% 42%;
 }
@@ -577,9 +601,9 @@ button:focus-visible {
 }
 
 .cell {
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
-  background: #bdc8cc;
-  filter: drop-shadow(0 5px 0 #aab6bb);
+  clip-path: var(--soft-hex);
+  background: #d6e0e2;
+  filter: drop-shadow(0 5px 8px rgba(111, 132, 140, 0.12));
   transform-style: preserve-3d;
 }
 
@@ -588,10 +612,10 @@ button:focus-visible {
   position: absolute;
   inset: 0;
   clip-path: inherit;
-  background: linear-gradient(145deg, #f1f5f5 4%, #d8e0e2 62%, #cbd5d8 100%);
+  background: linear-gradient(150deg, #f5f8f7 4%, #e6eeee 58%, #dae5e6 100%);
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.85),
-    inset 0 -3px 0 rgba(122, 139, 147, 0.12);
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -2px 0 rgba(122, 139, 147, 0.08);
   transform: translateZ(var(--tile-depth));
 }
 
@@ -612,7 +636,7 @@ button:focus-visible {
   cursor: pointer;
   transform-style: preserve-3d;
   will-change: transform;
-  transition: transform 230ms cubic-bezier(0.18, 0.86, 0.3, 1.15);
+  transition: filter 150ms ease;
 }
 
 .tile:disabled {
@@ -626,8 +650,8 @@ button:focus-visible {
   transform-style: preserve-3d;
   will-change: transform;
   filter:
-    drop-shadow(0 8px 0 var(--tile-shadow))
-    drop-shadow(0 12px 9px rgba(63, 56, 81, 0.18));
+    drop-shadow(0 5px 0 var(--tile-shadow))
+    drop-shadow(0 10px 12px rgba(63, 56, 81, 0.14));
   transition:
     transform 230ms cubic-bezier(0.18, 0.86, 0.3, 1.12),
     filter 180ms ease,
@@ -639,19 +663,18 @@ button:focus-visible {
   inset: 0;
   display: grid;
   place-items: center;
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  clip-path: var(--soft-hex);
   background:
-    radial-gradient(circle at 34% 20%, rgba(255, 255, 255, 0.5), transparent 34%),
     linear-gradient(
-      155deg,
-      color-mix(in srgb, var(--tile-color), white 18%),
-      var(--tile-color) 48%,
-      color-mix(in srgb, var(--tile-color), black 8%)
+      150deg,
+      color-mix(in srgb, var(--tile-color), white 17%),
+      var(--tile-color) 55%,
+      color-mix(in srgb, var(--tile-color), black 4%)
     );
   backface-visibility: hidden;
   box-shadow:
-    inset 0 3px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -6px 0 rgba(63, 56, 81, 0.12);
+    inset 0 2px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -4px 0 rgba(63, 56, 81, 0.08);
 }
 
 .tile-face-back {
@@ -661,22 +684,9 @@ button:focus-visible {
 .tile-face::before {
   content: "";
   position: absolute;
-  inset: 7%;
+  inset: 9%;
   clip-path: inherit;
-  border: max(2px, calc(var(--hex-width) * 0.025)) solid rgba(255, 255, 255, 0.2);
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.22), transparent 58%);
-}
-
-.tile-face::after {
-  content: "";
-  position: absolute;
-  left: 29%;
-  top: 13%;
-  width: 25%;
-  height: 9%;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.44);
-  transform: rotate(-8deg);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.18), transparent 56%);
 }
 
 .tile:not(:disabled):hover,
@@ -684,18 +694,16 @@ button:focus-visible {
   z-index: 10;
   outline: none;
   filter:
-    drop-shadow(0 0 3px white)
-    drop-shadow(0 0 12px rgba(255, 126, 157, 0.9));
+    drop-shadow(0 0 2px white)
+    drop-shadow(0 0 10px rgba(255, 141, 161, 0.62));
 }
 
 .tile:not(:disabled):hover .tile-roller,
 .tile:focus-visible .tile-roller {
-  transform:
-    translateZ(30px)
-    translateY(-5px)
-    scale(1.07)
-    rotateX(var(--roll, 0deg));
-  filter: drop-shadow(0 13px 0 var(--tile-shadow)) brightness(1.12) saturate(1.08);
+  filter:
+    drop-shadow(0 5px 0 var(--tile-shadow))
+    drop-shadow(0 12px 14px rgba(63, 56, 81, 0.16))
+    brightness(1.06);
 }
 
 .tile:not(:disabled):hover .tile-arrow,
@@ -706,12 +714,35 @@ button:focus-visible {
 .tile-arrow {
   position: relative;
   z-index: 1;
-  color: var(--white);
-  font-size: var(--arrow-size);
-  font-weight: 900;
-  line-height: 1;
-  text-shadow: 0 2px 0 rgba(63, 56, 81, 0.16);
+  width: var(--arrow-size);
+  height: var(--arrow-size);
   transform: rotate(var(--arrow, 0deg));
+}
+
+.tile-arrow::before {
+  content: "";
+  position: absolute;
+  left: 7%;
+  top: 41%;
+  width: 68%;
+  height: 20%;
+  border-radius: 999px;
+  background: var(--white);
+  box-shadow: 0 2px 0 rgba(63, 56, 81, 0.1);
+}
+
+.tile-arrow::after {
+  content: "";
+  position: absolute;
+  right: 10%;
+  top: 25%;
+  width: 34%;
+  height: 34%;
+  border-top: calc(var(--arrow-size) * 0.16) solid var(--white);
+  border-right: calc(var(--arrow-size) * 0.16) solid var(--white);
+  border-radius: calc(var(--arrow-size) * 0.07);
+  filter: drop-shadow(1px 1px 0 rgba(63, 56, 81, 0.1));
+  transform: rotate(45deg);
 }
 
 .tile-spark {
@@ -974,7 +1005,7 @@ button:focus-visible {
 
 @media (max-width: 980px) {
   .board-card {
-    min-height: 700px;
+    min-height: 1020px;
   }
 }
 
@@ -1046,7 +1077,7 @@ button:focus-visible {
   }
 
   .board-card {
-    min-height: 0;
+    min-height: 930px;
     padding: 12px 8px 16px;
     border-radius: 32px;
   }
@@ -1060,7 +1091,7 @@ button:focus-visible {
   }
 
   .board-frame {
-    min-height: 430px;
+    min-height: 760px;
     margin: 0;
   }
 

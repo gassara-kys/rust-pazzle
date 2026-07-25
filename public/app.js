@@ -60,6 +60,7 @@ function showScreen(name) {
   });
   const active = screens[name];
   active.classList.add("is-entering");
+  document.body.classList.toggle("is-playing", name === "puzzle");
   window.scrollTo({ top: 0, behavior: "smooth" });
   if (name === "stages") renderStages();
   location.hash = name === "puzzle" ? `play-${level}` : name;
@@ -97,7 +98,7 @@ function renderBoard() {
   boardLayout = fitBoardLayout(
     puzzle.cells,
     Math.max(280, boardFrame.clientWidth - 16),
-    Math.max(360, boardFrame.clientHeight - 16),
+    Math.max(220, boardFrame.clientHeight - 16),
   );
   const { width, height } = boardLayout;
   board.style.setProperty("--hex-width", `${width}px`);

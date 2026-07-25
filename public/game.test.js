@@ -7,6 +7,7 @@ import {
   DIRECTION_COLORS,
   boardMetrics,
   boardPosition,
+  findBoardHoles,
   fitBoardLayout,
   isBoardCell,
   levelOutcome,
@@ -24,6 +25,14 @@ test("recognizes cells in an explicit board shape", () => {
   assert.equal(isBoardCell(radiusTwoCells, 0, 0), true);
   assert.equal(isBoardCell(radiusTwoCells, 2, -2), true);
   assert.equal(isBoardCell(radiusTwoCells, 2, 1), false);
+});
+
+test("finds enclosed holes without marking an open board edge", () => {
+  const cellsWithCenterHole = radiusTwoCells.filter(({ q, r }) => q !== 0 || r !== 0);
+  const cellsWithOpenEdge = radiusTwoCells.filter(({ q, r }) => q !== 2 || r !== -2);
+
+  assert.deepEqual(findBoardHoles(cellsWithCenterHole), [{ q: 0, r: 0 }]);
+  assert.deepEqual(findBoardHoles(cellsWithOpenEdge), []);
 });
 
 test("rolls through open cells and exits the board in one action", () => {

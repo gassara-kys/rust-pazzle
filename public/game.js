@@ -72,6 +72,59 @@ export function isBoardCell(cells, q, r) {
   return cells.some((cell) => cell.q === q && cell.r === r);
 }
 
+export function findBoardHoles(cells) {
+  if (cells.length === 0) return [];
+
+  const occupiedCells = new Set(cells.map(({ q, r }) => `${q}:${r}`));
+  const minQ = Math.min(...cells.map(({ q }) => q)) - 1;
+  const maxQ = Math.max(...cells.map(({ q }) => q)) + 1;
+  const minR = Math.min(...cells.map(({ r }) => r)) - 1;
+  const maxR = Math.max(...cells.map(({ r }) => r)) + 1;
+  const outsideCells = new Set();
+  const queue = [];
+
+  function enqueue(q, r) {
+    const key = `${q}:${r}`;
+    if (
+      q < minQ ||
+      q > maxQ ||
+      r < minR ||
+      r > maxR ||
+      occupiedCells.has(key) ||
+      outsideCells.has(key)
+    ) {
+      return;
+    }
+    outsideCells.add(key);
+    queue.push({ q, r });
+  }
+
+  for (let q = minQ; q <= maxQ; q += 1) {
+    enqueue(q, minR);
+    enqueue(q, maxR);
+  }
+  for (let r = minR + 1; r < maxR; r += 1) {
+    enqueue(minQ, r);
+    enqueue(maxQ, r);
+  }
+
+  for (let index = 0; index < queue.length; index += 1) {
+    const current = queue[index];
+    DIRECTIONS.forEach(([dq, dr]) => enqueue(current.q + dq, current.r + dr));
+  }
+
+  const holes = [];
+  for (let q = minQ + 1; q < maxQ; q += 1) {
+    for (let r = minR + 1; r < maxR; r += 1) {
+      const key = `${q}:${r}`;
+      if (!occupiedCells.has(key) && !outsideCells.has(key)) {
+        holes.push({ q, r });
+      }
+    }
+  }
+  return holes;
+}
+
 export function levelOutcome(tileCount, remainingActions, animatingCount) {
   if (animatingCount > 0) return "playing";
   if (tileCount === 0) return "cleared";

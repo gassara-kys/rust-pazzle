@@ -2,10 +2,11 @@ import {
   ARROW_ROTATIONS,
   DIRECTION_COLORS,
   boardPosition,
+  findBoardHoles,
   fitBoardLayout,
   levelOutcome,
   rollTile,
-} from "./game.js";
+} from "./game.js?v=3";
 import { createSoundPlayer } from "./sound.js";
 
 const screens = {
@@ -107,6 +108,15 @@ function renderBoard() {
   board.style.setProperty("--arrow-size", `${Math.round(width * 0.39)}px`);
   board.style.width = `${boardLayout.boardWidth}px`;
   board.style.height = `${boardLayout.boardHeight}px`;
+
+  findBoardHoles(puzzle.cells).forEach(({ q, r }) => {
+    const hole = document.createElement("span");
+    const { x, y } = boardPosition(q, r, boardLayout);
+    hole.className = "board-hole";
+    hole.setAttribute("aria-hidden", "true");
+    hole.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    board.append(hole);
+  });
 
   puzzle.cells.forEach(({ q, r }) => {
     const cell = document.createElement("span");

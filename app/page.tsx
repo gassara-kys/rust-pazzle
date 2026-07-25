@@ -174,7 +174,7 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <Script type="module" src="/app.js?v=22" strategy="afterInteractive" />
+      <Script type="module" src="/app.js?v=23" strategy="afterInteractive" />
     </>
   );
 }
